@@ -130,9 +130,28 @@ def replace_block(html,name,content):
 
 def render(html,data,now,base):
     expiry=(now+timedelta(days=29)).isoformat()
-    stats=stat(data['views'],'YouTube views','YouTube görüntülenmeleri')
-    if data['subs'] is not None:stats+=stat(data['subs'],'YouTube subscribers','YouTube aboneleri')
-    html=replace_block(html,'STATS',f'<div class="hero-stat stats-duo" aria-label="YouTube channel statistics" data-api-expires="{expiry}">{stats}</div>')
+    # Independent manual estimates from the December 11, 2026 public profile
+    # screenshots; these are never calculated using API responses.
+    manual_views = 14538458
+    manual_followers = 7753
+    def source_line(value, en, tr):
+        if value is None:
+            return ''
+        english = f'YouTube: {value:,} {en}'
+        turkish = f'YouTube: {value:,} {tr}'.replace(',', '.')
+        return (f'<span data-api-expires="{expiry}" title="YouTube Data API" '
+                f'data-tr="{escape(turkish,quote=True)}">{escape(english)}</span>')
+    def with_source(markup, line):
+        return markup.removesuffix('</div>') + line + '</div>'
+    stats = with_source(stat(manual_views, 'Total social media views', 'Toplam sosyal medya görüntülenmeleri'),
+                        source_line(data['views'], 'views', 'görüntülenme'))
+    stats += with_source(stat(manual_followers, 'Followers & subscribers', 'Takipçi ve abone'),
+                         source_line(data['subs'], 'subscribers', 'abone'))
+    note = ('<p class="ig-source" data-tr="Toplamlar: 11 Aralık 2026 tarihli manuel tahminler. '
+            'YouTube verileri ayrı olarak otomatik güncellenir.">'
+            'Totals: manual estimates, Dec 11, 2026. YouTube figures update separately.</p>')
+    html = replace_block(html, 'STATS', '<div class="hero-stat stats-duo" '
+                         'aria-label="Social media estimates and separate YouTube statistics">' + stats + '</div>' + note)
     html=replace_block(html,'VIDEO_GRID',f'<div class="video-grid" data-api-expires="{expiry}">'+''.join(card(v,i) for i,v in enumerate(data['videos'],1))+'</div>')
     if base:
         html=html.replace('content="assets/share-cover.jpg"',f'content="{escape(base+"assets/share-cover.jpg",quote=True)}"')
